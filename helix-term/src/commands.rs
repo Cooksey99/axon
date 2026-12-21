@@ -2672,6 +2672,7 @@ fn global_search(cx: &mut Context) {
                     filter_picker_entry(entry, &absolute_root, dedup_symlinks)
                 })
                 .add_custom_ignore_filename(helix_loader::config_dir().join("ignore"))
+                .add_custom_ignore_filename(".axon/ignore")
                 .add_custom_ignore_filename(".helix/ignore")
                 .build_parallel()
                 .run(|| {

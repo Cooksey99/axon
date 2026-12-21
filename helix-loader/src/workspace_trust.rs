@@ -339,8 +339,10 @@ impl WorkspaceTrust {
 }
 
 fn has_local_config(workspace: &Path) -> bool {
-    workspace.join(".helix").join("config.toml").exists()
-        || workspace.join(".helix").join("languages.toml").exists()
+    [".axon", ".helix"].iter().any(|dir| {
+        let dir = workspace.join(dir);
+        dir.join("config.toml").exists() || dir.join("languages.toml").exists()
+    })
 }
 
 fn demote_for_query(status: TrustStatus, query: TrustQuery) -> TrustStatus {
@@ -484,17 +486,17 @@ fn remove_entry(workspace: &Path) {
 
 // ---------- hashing ----------
 
-/// SHA-256 of all files under `.helix/`, used to detect changes to local config after trust was
-/// granted. Returns `None` if `.helix/` is absent or has no files, so a workspace with no local
+/// SHA-256 of all files under `.axon/` and `.helix/`, used to detect changes to local config after
+/// trust was granted. Returns `None` if neither directory has files, so a workspace with no local
 /// config can still be trusted.
 fn compute_workspace_hash(workspace: &Path) -> Option<String> {
-    let helix_dir = workspace.join(".helix");
-    if !helix_dir.is_dir() {
-        return None;
-    }
-
     let mut files: Vec<PathBuf> = Vec::new();
-    walk(&helix_dir, &mut files);
+    for dir_name in [".axon", ".helix"] {
+        let local_dir = workspace.join(dir_name);
+        if local_dir.is_dir() {
+            walk(&local_dir, &mut files);
+        }
+    }
     if files.is_empty() {
         return None;
     }
@@ -502,7 +504,7 @@ fn compute_workspace_hash(workspace: &Path) -> Option<String> {
 
     let mut hasher = Sha256::new();
     for file in &files {
-        let rel = file.strip_prefix(&helix_dir).unwrap_or(file);
+        let rel = file.strip_prefix(workspace).unwrap_or(file);
         hash_field(&mut hasher, rel.to_string_lossy().as_bytes());
         match fs::read(file) {
             Ok(bytes) => hash_field(&mut hasher, &bytes),
